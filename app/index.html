@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DR Demo – Production Orders</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 3rem auto; padding: 0 1rem; }
+    h1 { margin-bottom: .25rem; }
+    .sub { color: #666; margin-top: 0; }
+    table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+    th, td { border: 1px solid #ddd; padding: .5rem .75rem; text-align: left; }
+    th { background: #f4f4f4; }
+    .error { color: #b00020; font-weight: 600; margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  <h1>Production Orders</h1>
+  <p class="sub">AWS Disaster Recovery demo – data is served from a separate EBS volume.</p>
+  <div id="out">Loading…</div>
+
+  <script>
+    fetch('/orders.txt', { cache: 'no-store' })
+      .then(r => { if (!r.ok) throw new Error('missing'); return r.text(); })
+      .then(t => {
+        const rows = t.trim().split('\n').filter(Boolean).map(l => l.split(','));
+        if (!rows.length) throw new Error('empty');
+        document.getElementById('out').innerHTML =
+          '<table><tr><th>Order ID</th><th>Customer</th><th>Amount (INR)</th></tr>' +
+          rows.map(r => '<tr>' + r.map(c => '<td>' + c.trim() + '</td>').join('') + '</tr>').join('') +
+          '</table><p>Total orders: ' + rows.length + '</p>';
+      })
+      .catch(() => {
+        document.getElementById('out').innerHTML =
+          '<p class="error">Production data volume unavailable.</p>';
+      });
+  </script>
+</body>
+</html>
