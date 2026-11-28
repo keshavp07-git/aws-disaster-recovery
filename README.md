@@ -3,9 +3,6 @@
 Hands-on implementation of three real-world disaster recovery scenarios on AWS using AMIs,
 EBS snapshots, and cross-region copies between **Mumbai (`ap-south-1`)** and **Hyderabad (`ap-south-2`)**.
 
-> 🎥 **Based on the tutorial:** [AWS Disaster Recovery – Hands-On (YouTube)](https://youtu.be/V3lRPrSzAsk)
-> by DevOps Shack. This repo documents my run-through of the lab, plus reusable scripts and CLI equivalents.
-
 ![AWS](https://img.shields.io/badge/AWS-EC2%20%7C%20EBS%20%7C%20AMI-orange)
 ![Nginx](https://img.shields.io/badge/Nginx-web%20server-009639)
 ![Region](https://img.shields.io/badge/Regions-ap--south--1%20%E2%86%92%20ap--south--2-blue)
