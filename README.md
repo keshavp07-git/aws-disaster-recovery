@@ -7,6 +7,9 @@ EBS snapshots, and cross-region copies between **Mumbai (`ap-south-1`)** and **H
 ![Nginx](https://img.shields.io/badge/Nginx-web%20server-009639)
 ![Region](https://img.shields.io/badge/Regions-ap--south--1%20%E2%86%92%20ap--south--2-blue)
 
+> 📸 Every step below includes a screenshot from the actual implementation as proof of work.
+> All screenshots are in [`screenshots/`](screenshots/).
+
 ---
 
 ## What this project demonstrates
@@ -62,7 +65,9 @@ aws-disaster-recovery/
 ├── scripts/
 │   ├── 01-setup-server.sh       # Install Nginx, deploy app, create symlink
 │   ├── 02-mount-data-volume.sh  # Format (first time) and mount data volume
-│   └── 03-populate-data.sh      # Add sample orders (batch 1 / batch 2)
+│   ├── 03-populate-data.sh      # Add sample orders (batch 1 / batch 2)
+│   └── ec2-automated-backup.sh  # Automated AMI / snapshot backup
+├── screenshots/                 # Proof of every step
 ├── docs/
 │   ├── concepts.md              # RPO, RTO, failover, failback
 │   ├── cli-reference.md         # AWS CLI equivalents of every console step
@@ -78,30 +83,59 @@ aws-disaster-recovery/
 - SSH client (MobaXterm, OpenSSH, etc.)
 - Basic Linux and EC2 knowledge
 
+---
+
 ## Walkthrough
 
 ### Step 0 – Build the primary environment (Mumbai)
 
-1. Create a security group `dr-production-sg` (default VPC) allowing **SSH (22)** and **HTTP (80)**.
-2. Launch an Ubuntu `t3.micro` instance with a 20 GB root volume, an **ED25519** key pair, and a
-   **specific subnet/AZ** (e.g. `ap-south-1b`) so the data volume can be created in the same AZ.
-3. SSH in and set up the server:
-   ```bash
-   git clone https://github.com/keshavp07-git/aws-disaster-recovery.git
-   cd aws-disaster-recovery
-   ./scripts/01-setup-server.sh
-   ```
-4. **Create the AMI** of the instance (Actions → Image and templates → Create image).
-5. Create a 10 GB EBS volume in the **same AZ**, attach it as `/dev/sdf`, then:
-   ```bash
-   lsblk                                              # identify the new device
-   sudo ./scripts/02-mount-data-volume.sh /dev/nvme1n1 --format
-   sudo ./scripts/03-populate-data.sh 1               # orders 101-103
-   ```
-6. **Create a snapshot** of the data volume (the recovery point, containing orders 101–103).
-7. Add more data *after* the snapshot: `sudo ./scripts/03-populate-data.sh 2` (orders 104–106).
+**1. Security group** `dr-production-sg` (default VPC) allowing **SSH (22)** and **HTTP (80)**.
 
+![Security group](screenshots/01-security-group.png)
+
+**2. Launch an Ubuntu `t3.micro`** instance with a 20 GB root volume, an **ED25519** key pair, and a
+**specific subnet/AZ** (e.g. `ap-south-1b`) so the data volume can be created in the same AZ.
+
+![EC2 instance running](screenshots/02-instance-running.png)
+
+**3. Set up the server** over SSH:
+
+```bash
+git clone https://github.com/keshavp07-git/aws-disaster-recovery.git
+cd aws-disaster-recovery
+./scripts/01-setup-server.sh
+```
+
+![Nginx app live](screenshots/03-nginx-app-live.png)
+
+**4. Create the AMI** of the instance (Actions → Image and templates → Create image).
+
+![AMI created](screenshots/04-ami-created.png)
+
+**5. Create a 10 GB EBS volume** in the **same AZ** and attach it as `/dev/sdf`.
+
+![Data volume attached](screenshots/05-data-volume-attached.png)
+
+Then format, mount and add the first batch of data:
+
+```bash
+lsblk                                              # identify the new device
+sudo ./scripts/02-mount-data-volume.sh /dev/nvme1n1 --format
+sudo ./scripts/03-populate-data.sh 1               # orders 101-103
+```
+
+![Volume mounted](screenshots/06-volume-mounted.png)
+
+![App showing orders](screenshots/07-app-with-orders.png)
+
+**6. Create a snapshot** of the data volume – the recovery point, containing orders 101–103.
+
+![Snapshot created](screenshots/08-snapshot-created.png)
+
+**7. Add more data after the snapshot:** `sudo ./scripts/03-populate-data.sh 2` (orders 104–106).
 The page now shows 6 orders.
+
+---
 
 ### Scenario 1 – EC2 instance failure
 
@@ -113,6 +147,10 @@ The page now shows 6 orders.
    ```
 4. Refresh the page → **all 6 orders** are present (the live volume was never lost).
 
+![Scenario 1 – recovered with all orders](screenshots/09-scenario1-recovered.png)
+
+---
+
 ### Scenario 2 – Data volume corruption / deletion
 
 1. Simulate the failure: delete `orders.txt`, then detach and delete the data volume.
@@ -120,24 +158,37 @@ The page now shows 6 orders.
 3. Mount it with `02-mount-data-volume.sh` (no `--format`).
 4. Refresh the page → **only 3 orders** (101–103), the state at snapshot time.
 
+![Scenario 2 – restored from snapshot](screenshots/10-scenario2-restored.png)
+
 This is RPO in action: everything written after the snapshot is lost.
+
+---
 
 ### Scenario 3 – Region failure (cross-region failover)
 
 1. Simulate the outage by terminating the Mumbai instance and removing its volumes.
 2. In Mumbai, **copy the AMI and the snapshot** to `ap-south-2`.
    > In production, replication is automated and continuous – you never wait for the disaster to copy backups.
+
+![AMI copied to Hyderabad](screenshots/11-scenario3-ami-copied.png)
+
+![Snapshot copied to Hyderabad](screenshots/12-scenario3-snapshot-copied.png)
+
 3. In Hyderabad: create a security group and a new key pair, then launch an instance from the copied AMI.
 4. Create a volume from the copied snapshot **in the same AZ as the new instance** and attach it.
 5. Mount it and refresh → the application is back, in the DR region, with the 3 orders from the snapshot.
 
+![Scenario 3 – app recovered in Hyderabad](screenshots/13-scenario3-hyderabad-recovered.png)
+
+---
+
 ## Results
 
-| Scenario | Data after recovery | Why |
-|---|---|---|
-| 1 – EC2 crash | 6 orders | Original data volume survived and was re-attached |
-| 2 – Volume loss | 3 orders | Restored from snapshot taken before orders 104–106 |
-| 3 – Region failure | 3 orders | Restored from the copied snapshot |
+| Scenario | Data after recovery | Why | Proof |
+|---|---|---|---|
+| 1 – EC2 crash | 6 orders | Original data volume survived and was re-attached | [screenshot](screenshots/09-scenario1-recovered.png) |
+| 2 – Volume loss | 3 orders | Restored from snapshot taken before orders 104–106 | [screenshot](screenshots/10-scenario2-restored.png) |
+| 3 – Region failure | 3 orders | Restored from the copied snapshot | [screenshot](screenshots/13-scenario3-hyderabad-recovered.png) |
 
 ## Key learnings
 
