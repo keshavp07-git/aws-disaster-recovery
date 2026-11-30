@@ -22,7 +22,7 @@ EBS snapshots, and cross-region copies between **Mumbai (`ap-south-1`)** and **H
 
 ## Architecture
 
-![DR recovery architecture](screenshots/dr-recovery%20architecture.jpeg)
+![DR recovery architecture](screenshots/dr-architecture.png)
 
 **Design choice:** application data lives on a *separate* EBS volume. If the server dies, the data volume
 survives and can be re-attached to a replacement instance.
