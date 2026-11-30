@@ -22,28 +22,6 @@ EBS snapshots, and cross-region copies between **Mumbai (`ap-south-1`)** and **H
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  subgraph P["Primary - Mumbai (ap-south-1)"]
-    EC2["EC2 (Ubuntu + Nginx)"]
-    ROOT[("Root EBS 20 GB")]
-    DATA[("Data EBS 10 GB<br/>/production-data")]
-    EC2 --- ROOT
-    EC2 --- DATA
-  end
-  subgraph D["DR - Hyderabad (ap-south-2)"]
-    AMI2["Copied AMI"]
-    SNAP2["Copied Snapshot"]
-    EC2D["Recovered EC2"]
-    DATA2[("Restored Data EBS")]
-    AMI2 --> EC2D
-    SNAP2 --> DATA2
-    DATA2 --- EC2D
-  end
-  ROOT -. AMI .-> AMI2
-  DATA -. snapshot copy .-> SNAP2
-```
-
 ![DR recovery architecture](screenshots/dr-recovery%20architecture.png)
 
 **Design choice:** application data lives on a *separate* EBS volume. If the server dies, the data volume
