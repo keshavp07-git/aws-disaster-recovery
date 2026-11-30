@@ -44,6 +44,8 @@ flowchart LR
   DATA -. snapshot copy .-> SNAP2
 ```
 
+![DR recovery architecture](screenshots/dr-recovery%20architecture.png)
+
 **Design choice:** application data lives on a *separate* EBS volume. If the server dies, the data volume
 survives and can be re-attached to a replacement instance.
 
